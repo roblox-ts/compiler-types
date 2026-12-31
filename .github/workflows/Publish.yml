@@ -36,7 +36,7 @@ jobs:
           git config user.email "noreply@github.com"
           echo "//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}" > .npmrc
           npm version ${{ inputs.version }}-types.${{ inputs.revision }}
-          npm publish
+          npm publish --tag latest
           npm dist-tag add @rbxts/compiler-types@${{ inputs.version }}-types.${{ inputs.revision }} compiler-${{ inputs.version }}
           git push
           git push --tags
