@@ -5,6 +5,9 @@
 // https://eryn.io/roblox-lua-promise/
 
 declare namespace Promise {
+	/** Arguments passed to a fulfillment callback. Only LuaTuple resolves as separate values. */
+	type Args<T> = T extends LuaTuple<infer R> ? R : [T];
+
 	namespace Error {
 		type Kind = "ExecutionError" | "AlreadyCancelled" | "NotResolvedInTime" | "TimedOut";
 	}
@@ -41,17 +44,7 @@ declare namespace Promise {
 }
 
 interface PromiseLike<T> {
-	/**
-	 * Chains onto an existing Promise and returns a new Promise.
-	 * > Within the failure handler, you should never assume that the rejection value is a string. Some rejections within the Promise library are represented by Error objects. If you want to treat it as a string for debugging, you should call `tostring` on it first.
-	 *
-	 * Return a Promise from the success or failure handler and it will be chained onto.
-	 */
-	then<TResult1 = T, TResult2 = never>(
-		this: Promise<T>,
-		onResolved?: ((value: T) => TResult1 | Promise<TResult1>) | void,
-		onRejected?: ((reason: any) => TResult2 | Promise<TResult2>) | void,
-	): Promise<TResult1 | TResult2>;
+	then: Promise<T>["then"];
 }
 
 /**
@@ -64,9 +57,18 @@ interface Promise<T> {
 	 *
 	 * Return a Promise from the success or failure handler and it will be chained onto.
 	 */
+	then(this: Promise<T>): Promise<T>;
+	then<R extends Array<unknown>>(
+		this: Promise<T>,
+		onResolved: (...args: Promise.Args<T>) => LuaTuple<R>,
+	): Promise<LuaTuple<R>>;
+	then<R extends Array<unknown>>(
+		this: Promise<T>,
+		onResolved: (...args: Promise.Args<T>) => Promise<LuaTuple<R>>,
+	): Promise<LuaTuple<R>>;
 	then<TResult1 = T, TResult2 = never>(
 		this: Promise<T>,
-		onResolved?: ((value: T) => TResult1 | Promise<TResult1>) | void,
+		onResolved?: ((...args: Promise.Args<T>) => TResult1 | Promise<TResult1>) | void,
 		onRejected?: ((reason: any) => TResult2 | Promise<TResult2>) | void,
 	): Promise<TResult1 | TResult2>;
 
@@ -76,11 +78,7 @@ interface Promise<T> {
 	 *
 	 * Return a Promise from the success or failure handler and it will be chained onto.
 	 */
-	andThen<TResult1 = T, TResult2 = never>(
-		this: Promise<T>,
-		onResolved?: ((value: T) => TResult1 | Promise<TResult1>) | void,
-		onRejected?: ((reason: any) => TResult2 | Promise<TResult2>) | void,
-	): Promise<TResult1 | TResult2>;
+	andThen: Promise<T>["then"];
 
 	/**
 	 * Shorthand for `Promise:andThen(nil, failureHandler)`.
@@ -103,7 +101,7 @@ interface Promise<T> {
 	 * ```
 	 * If you return a Promise from the tap handler callback, its value will be discarded but `tap` will still wait until it resolves before passing the original value through.
 	 */
-	tap(this: Promise<T>, tapHandler: (value: T) => void): Promise<T>;
+	tap(this: Promise<T>, tapHandler: (...args: Promise.Args<T>) => void): Promise<T>;
 
 	/**
 	 * Set a handler that will be called regardless of the promise's fate. The handler is called when the promise is resolved, rejected, _or_ cancelled.
@@ -147,10 +145,7 @@ interface Promise<T> {
 	 *     end)
 	 * ```
 	 */
-	finally<TResult = never>(
-		this: Promise<T>,
-		onSettled?: (() => TResult | Promise<TResult>) | void,
-	): Promise<T | TResult>;
+	finally<TResult = never>(this: Promise<T>, onSettled?: (() => TResult | Promise<TResult>) | void): Promise<T>;
 
 	/**
 	 * Attaches an `andThen` handler to this Promise that calls the given callback with the predefined arguments. The resolved value is discarded.
@@ -260,12 +255,12 @@ interface Promise<T> {
 	 * Yields the current thread until the given Promise completes. Returns true if the Promise resolved, followed by the values that the promise resolved or rejected with.
 	 * > If the Promise gets cancelled, this function will return `false`, which is indistinguishable from a rejection. If you need to differentiate, you should use [Promise.awaitStatus](https://eryn.io/roblox-lua-promise/lib/#awaitstatus) instead.
 	 */
-	await(this: Promise<T>): LuaTuple<[true, T] | [false, unknown]>;
+	await(this: Promise<T>): LuaTuple<[true, ...Promise.Args<T>] | [false, unknown]>;
 
 	/**
 	 * Yields the current thread until the given Promise completes. Returns the Promise's status, followed by the values that the promise resolved or rejected with.
 	 */
-	awaitStatus(this: Promise<T>): LuaTuple<[Promise.Status, unknown]>;
+	awaitStatus(this: Promise<T>): LuaTuple<["Resolved", ...Promise.Args<T>] | ["Rejected", unknown] | ["Cancelled"]>;
 
 	/**
 	 * Yields the current thread until the given Promise completes. Returns the values that the promise resolved with.
@@ -411,7 +406,9 @@ interface PromiseConstructor {
 	 * return Promise.all(promises)
 	 * ```
 	 */
-	all: <T extends Array<unknown>>(values: readonly [...T]) => Promise<{ [P in keyof T]: Awaited<T[P]> }>;
+	all: <T extends Array<unknown>>(
+		values: readonly [...T],
+	) => Promise<{ [P in keyof T]: Promise.Args<Awaited<T[P]>>[0] }>;
 
 	/**
 	 * Accepts an array of Promises and returns a new Promise that resolves with an array of in-place Statuses when all input Promises have settled. This is equivalent to mapping `promise:finally` over the array of Promises.
@@ -463,7 +460,10 @@ interface PromiseConstructor {
 	 * return Promise.some(promises, 2) -- Only resolves with first 2 promises to resolve
 	 * ```
 	 */
-	some: <T>(promises: Array<Promise<T>>, count: number) => Promise<Array<T>>;
+	some: {
+		<R extends Array<unknown>>(promises: Array<Promise<LuaTuple<R>>>, count: number): Promise<Array<R[0]>>;
+		<T>(promises: Array<Promise<T>>, count: number): Promise<Array<T>>;
+	};
 
 	/**
 	 * Accepts an array of Promises and returns a Promise that is resolved as soon as _any_ of the input Promises resolves. It will reject only if _all_ input Promises reject. As soon as one Promises resolves, all other pending Promises are cancelled if they have no other consumers.
@@ -479,7 +479,10 @@ interface PromiseConstructor {
 	 * return Promise.any(promises) -- Resolves with first value to resolve (only rejects if all 3 rejected)
 	 * ```
 	 */
-	any: <T>(promises: Array<Promise<T>>) => Promise<T>;
+	any: {
+		<R extends Array<unknown>>(promises: Array<Promise<LuaTuple<R>>>): Promise<R[0]>;
+		<T>(promises: Array<Promise<T>>): Promise<T>;
+	};
 
 	/**
 	 * Returns a Promise that resolves after `seconds` seconds have passed. The Promise resolves with the actual amount of time that was waited.

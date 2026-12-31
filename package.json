@@ -5,6 +5,7 @@
 	"main": "types/core.d.ts",
 	"types": "types/core.d.ts",
 	"scripts": {
+		"test": "tsc --strict --noEmit --noLib --target esnext --module commonjs --skipLibCheck tests/Promise.ts",
 		"eslint": "npx eslint \"types/**/*.d.ts\" --max-warnings 0"
 	},
 	"author": "roblox-ts",
