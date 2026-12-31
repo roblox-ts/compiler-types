@@ -57,14 +57,17 @@ interface Promise<T> {
 	 *
 	 * Return a Promise from the success or failure handler and it will be chained onto.
 	 */
-	then(this: Promise<T>): Promise<T>;
+	then(this: Promise<T>, onResolved?: void, onRejected?: (reason: any) => T): Promise<T>;
+	then(this: Promise<T>, onResolved: void, onRejected: (reason: any) => Promise<T>): Promise<T>;
 	then<R extends Array<unknown>>(
 		this: Promise<T>,
 		onResolved: (...args: Promise.Args<T>) => LuaTuple<R>,
+		onRejected?: (reason: any) => LuaTuple<R>,
 	): Promise<LuaTuple<R>>;
 	then<R extends Array<unknown>>(
 		this: Promise<T>,
 		onResolved: (...args: Promise.Args<T>) => Promise<LuaTuple<R>>,
+		onRejected?: (reason: any) => Promise<LuaTuple<R>>,
 	): Promise<LuaTuple<R>>;
 	then<TResult1 = T, TResult2 = never>(
 		this: Promise<T>,
@@ -85,6 +88,8 @@ interface Promise<T> {
 	 *
 	 * Returns a Promise that resolves if the `failureHandler` worked without encountering an additional error.
 	 */
+	catch(this: Promise<T>, onRejected: (reason: any) => T): Promise<T>;
+	catch(this: Promise<T>, onRejected: (reason: any) => Promise<T>): Promise<T>;
 	catch<TResult = never>(
 		this: Promise<T>,
 		onRejected?: ((reason: any) => TResult | Promise<TResult>) | void,

@@ -12,6 +12,12 @@ const text: Promise<string> = row.andThen(([n, s]) => s + n);
 const increment: Promise<number> = scalar.then(n => n + 1);
 const swapped: Promise<LuaTuple<[string, number]>> = pair.then((n, s) => $tuple(s, n));
 const chained: Promise<Pair> = scalar.then(() => pair);
+const recovered: Promise<Pair> = pair.catch(() => $tuple(7, "eight"));
+const forwarded: Promise<Pair> = pair.then(undefined, () => pair);
+const fallback: Promise<Pair> = scalar.then(
+	n => $tuple(n, "eight"),
+	() => $tuple(0, "error"),
+);
 const tapped: Promise<Pair> = pair.tap((n, s) => print(n, s)).finally(() => print("done"));
 const all: Promise<[number, Row]> = Promise.all([pair, row]);
 const some: Promise<number[]> = Promise.some([pair], 1);
